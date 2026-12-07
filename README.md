@@ -43,7 +43,7 @@ Her pencerede çalışır, program odakta olmasa da geçerlidir.
 ## Gereksinimler
 
 - Windows 10 / 11
-- Python 3.11 veya 3.12 önerilir (çok yeni sürümlerde `pythonnet` uyumsuz olabilir)
+- Python 3.11 veya 3.12 önerilir. Çok yeni sürümlerde (örn. 3.14) `pythonnet` ve Nuitka uyumsuz olabilir; program `.py` olarak çalışsa bile exe derlemesi sorun çıkarabilir
 - Paketler:
   ```
   pip install psutil nvidia-ml-py pythonnet
@@ -55,6 +55,14 @@ Her pencerede çalışır, program odakta olmasa da geçerlidir.
   - `System.Numerics.Vectors.dll`
   - `System.Runtime.CompilerServices.Unsafe.dll`
 - CPU sıcaklığı için **yönetici izni** ve **PawnIO sürücüsü** (aşağıya bak)
+
+## Exe olarak derleme
+
+Python kurmadan çalışan bir exe istersen proje klasöründe `compile.bat` dosyasına çift tıkla. Betik [Nuitka](https://nuitka.net) ile derler; gerekli paketleri (`psutil`, `nvidia-ml-py`, `pythonnet`) kendisi kurar ve exe'ye dahil eder. Başlarken ekrana derlemede kullanılan Python'un yolunu yazar. Programı çalıştırdığın Python ile aynı olduğundan emin ol.
+
+- Çıktı `out\` klasörüne yazılır. Exe tek başına çalışmaz; klasörün **tamamı** bir arada durmalıdır.
+- CPU sıcaklığı için DLL'leri (yukarıdaki listeye bak) `compile.bat` ile aynı klasöre koy; betik bunları çıktı klasörüne kopyalar.
+- Derlenmiş exe'de konsol yoktur. Açılış hataları `uhf_hardware_monitor_crash.log` dosyasına yazılır ve bir hata penceresi çıkar. Konsolda görmek için `compile.bat` içinde `DEBUG` değerini `1` yap.
 
 ## Çalıştırma
 
@@ -94,6 +102,7 @@ Programın kullanıcı klasöründe (`C:\Users\<kullanıcı>\`) oluşturduğu do
 |-------|------|
 | `uhf_hardware_monitor.json` | Kaydedilen konum |
 | `uhf_hardware_monitor_error.log` | CPU sıcaklığı okuyucu hataları |
+| `uhf_hardware_monitor_crash.log` | Açılış ve çökme kaydı (özellikle exe'nin açılmama sorununda bakılır) |
 | `uhf_hardware_monitor_debug.log` | Konum hesabı teşhis kaydı |
 
 Konum bozulduysa düzenleme modunda "Konumu sıfırla" seçilir ya da `uhf_hardware_monitor.json` silinir.
@@ -113,6 +122,7 @@ Program yönetici izni istediği için Başlangıç klasörü çalışmaz. Bunun
 | CPU sıcaklığı görünmüyor | Yönetici olarak çalıştır, DLL'lerin yanında olduğunu ve PawnIO'nun kurulu olduğunu kontrol et. Ayrıntı için `uhf_hardware_monitor_error.log` dosyasına bak |
 | GPU / VRAM satırları yok | Yalnızca NVIDIA kartlar desteklenir; sürücünün kurulu olduğundan emin ol |
 | Oyunda görünmüyor | "Tam ekran (exclusive)" modunda Windows üstte pencere göstermez. Oyunu "pencereli tam ekran (borderless)" modunda çalıştır |
+| Exe açılmıyor, hiçbir tepki yok | `uhf_hardware_monitor_crash.log` dosyasına veya çıkan hata penceresine bak. "No module named ..." hatası varsa `compile.bat`'ı yeniden çalıştır (paketleri kurar) ve ekrandaki Python yolunun doğru olduğunu kontrol et. Exe'yi `out` klasöründen dışarı kopyalama; klasörün tamamı gerekli. Hâlâ olmazsa Python 3.12 ile derle |
 | Exe çok küçük (1 KB) / "uygulama çalışmıyor" uyarısı | Antivirüs exe'yi bozmuş olabilir. Windows Güvenliği → Koruma geçmişi'ne bak, klasörü dışlamalara ekleyip yeniden derle |
 | Gösterge yanlış yerde açılıyor | Ctrl+Alt+F10 ile taşı veya "Konumu sıfırla" kullan. Olmazsa `uhf_hardware_monitor_debug.log` dosyasına bak |
 | Kapatmak istiyorum | Ctrl+Alt+F12 |
