@@ -45,6 +45,25 @@ if errorlevel 1 (
   )
 )
 
+rem --- Gerekli paketler (derlemede kullanilan python'a kurulur, exe'ye dahil edilir) ---
+echo Gerekli paketler kontrol ediliyor...
+%PY% -m pip install psutil nvidia-ml-py
+%PY% -m pip install pythonnet
+%PY% -c "import sys; print('Derlemede kullanilan Python:', sys.executable, sys.version.split()[0])"
+%PY% -c "import psutil, tkinter" >nul 2>&1
+if errorlevel 1 (
+  echo HATA: Bu Python'da psutil veya tkinter yok. Yukaridaki yolun, programi calistirdigin Python ile ayni oldugunu kontrol et.
+  pause
+  exit /b 1
+)
+set "EXTRA_OPTS=!EXTRA_OPTS! --include-package=psutil --include-package=pynvml"
+%PY% -c "import clr" >nul 2>&1
+if errorlevel 1 (
+  echo UYARI: pythonnet yuklenemedi, exe'de CPU sicakligi gorunmeyecek.
+) else (
+  set "EXTRA_OPTS=!EXTRA_OPTS! --include-package=pythonnet --include-package=clr_loader --include-package-data=pythonnet --include-package-data=clr_loader"
+)
+
 rem --- Ana dosya ---
 if not "%~1"=="" set "MAIN=%~1"
 if not defined MAIN if exist "main.py" set "MAIN=main.py"

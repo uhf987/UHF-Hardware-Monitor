@@ -20,6 +20,37 @@ Gerekenler:
   pip install psutil nvidia-ml-py pythonnet
   LibreHardwareMonitorLib.dll (+ yanındaki diğer .dll'ler) bu dosyanın yanında.
 """
+# --- Açılış hatalarını yakala: derlenmiş exe'de konsol olmadığı için sessiz kapanmasın ---
+import os as _os
+import sys as _sys
+import time as _time
+import traceback as _tb
+
+
+def _early_excepthook(et, ev, tb):
+    text = "".join(_tb.format_exception(et, ev, tb))
+    path = _os.path.join(_os.path.expanduser("~"), "uhf_hardware_monitor_crash.log")
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(_time.strftime("[%Y-%m-%d %H:%M:%S] ") + "AÇILIŞ HATASI:\n" + text + "\n")
+    except Exception:
+        pass
+    try:
+        import ctypes as _ct
+        _ct.windll.user32.MessageBoxW(None, text[-1500:] + "\n\nLog: " + path,
+                                      "UHF Hardware Monitor - hata", 0x10)
+    except Exception:
+        pass
+
+
+_sys.excepthook = _early_excepthook
+try:  # en başta bir iz bırak: bu satır log'a düşüyorsa Python çalışıyor demektir
+    with open(_os.path.join(_os.path.expanduser("~"), "uhf_hardware_monitor_crash.log"), "a",
+              encoding="utf-8") as _f:
+        _f.write(_time.strftime("[%Y-%m-%d %H:%M:%S] ") + "Python başladı, modüller yükleniyor\n")
+except Exception:
+    pass
+
 import ctypes
 import json
 import os
@@ -63,6 +94,7 @@ REFRESH_MS = 1000
 CONFIG_FILE = os.path.join(os.path.expanduser("~"), "uhf_hardware_monitor.json")
 LOG_FILE = os.path.join(os.path.expanduser("~"), "uhf_hardware_monitor_error.log")
 DEBUG_FILE = os.path.join(os.path.expanduser("~"), "uhf_hardware_monitor_debug.log")
+CRASH_FILE = os.path.join(os.path.expanduser("~"), "uhf_hardware_monitor_crash.log")
 # Kaynaklar winget paket kimliği konusunda çeliştiği için ikisi de sırayla denenir
 WINGET_IDS = ("namazso.PawnIO", "PawnIO.PawnIO")
 PAWNIO_SITE = "https://pawnio.eu"
@@ -70,13 +102,15 @@ PAWNIO_SITE = "https://pawnio.eu"
 # --- Görünüm ---
 OVERLAY_ALPHA = 0.75          # 0.0 (görünmez) - 1.0 (tam opak); düşürdükçe daha silik olur
 OVERLAY_PT = 10               # yazı boyutu (pt)
-BAR_W, BAR_H = 70, 8          # renkli çubuğun boyutu (px, 96 DPI'a göre)
+BAR_W, BAR_H = 150, 16        # çubuğun EN AZ boyutu (px, 96 DPI'a göre); başlık ve değer çubuğun içinde durur,
+                              # yazı sığmazsa çubuk otomatik genişler/yükselir
 OVERLAY_MARGIN_X = 0          # ekranın sağ kenarından boşluk (px); büyüttükçe sola kayar
 OVERLAY_MARGIN_Y = 0          # görev çubuğunun üstünden boşluk (px); büyüttükçe yukarı çıkar
 OVERLAY_ROWS = ("cpu", "ram", "gpu", "vram", "disk")  # göstermek istemediğini listeden sil
 POS_KEY = "overlay_pos_v3"   # config içindeki konum anahtarı
 OV_KEY = "#010101"            # şeffaf yapılan renk anahtarı (yazılarda kullanılmaz)
 OV_LABEL = "#c3cad2"
+OV_TEXT = "#ffffff"           # çubuğun içindeki değer yazısı (siyah kontürlü)
 OV_TRACK = "#2b3138"
 OV_LEVELS = ("#5fd068", "#ffc233", "#ff5a52")  # yeşil, sarı, kırmızı
 
@@ -400,7 +434,7 @@ def hotkey_down(vk):
 
 
 class Overlay:
-    """Arka plansız gösterge: başlık | renkli çubuk | değer. Boşluklar tamamen şeffaf."""
+    """Arka plansız gösterge: renkli çubuk; başlık solda, değer sağda, ikisi de çubuğun içinde."""
 
     TITLES = {"cpu": "CPU", "ram": "RAM", "gpu": "GPU", "vram": "VRAM", "disk": "DİSK"}
     HINT = f"Sürükle  •  {HOTKEY_EDIT_TEXT}: kilitle\n{HOTKEY_QUIT_TEXT}: kapat"
@@ -410,13 +444,16 @@ class Overlay:
         self.font = tkfont.Font(family="Segoe UI", size=OVERLAY_PT, weight="bold")
         hint_font = tkfont.Font(family="Segoe UI", size=8)
         pad, gap = int(5 * scale), int(10 * scale)
-        self.bar_w, self.bar_h = int(BAR_W * scale), int(BAR_H * scale)
-        line_h = self.font.metrics("linespace") + int(3 * scale)
         label_w = max(self.font.measure(self.TITLES[k]) for k in self.keys)
         value_w = max(self.font.measure("100%  100°C"), self.font.measure("000.0/000 GB"))
+        # Başlık ve değer çubuğun içine yazıldığı için çubuk, ikisini sığdıracak kadar geniş ve yüksek olmalı
+        inner = int(6 * scale)  # çubuğun iç kenar boşluğu
+        self.bar_w = max(int(BAR_W * scale), inner * 2 + label_w + gap + value_w)
+        self.bar_h = max(int(BAR_H * scale), self.font.metrics("linespace") + int(2 * scale))
+        line_h = self.bar_h + int(4 * scale)
         hint_lines = self.HINT.split("\n")
         hint_h = hint_font.metrics("linespace") * len(hint_lines) + int(8 * scale)  # üstte, kilitliyken şeffaf
-        w = max(pad * 2 + label_w + gap + self.bar_w + gap + value_w,
+        w = max(pad * 2 + self.bar_w,
                 max(hint_font.measure(s) for s in hint_lines) + pad * 2)
         h = hint_h + pad * 2 + line_h * len(self.keys)
 
@@ -427,17 +464,18 @@ class Overlay:
                                         state="hidden")
         self.hint = c.create_text(w / 2, hint_h / 2, text=self.HINT, fill="#8b949e", font=hint_font,
                                   justify="center", state="hidden")
-        self.bar_x = pad + label_w + gap
+        self.bar_x = pad
         self.rows = {}
         for i, k in enumerate(self.keys):
             y = hint_h + pad + i * line_h + line_h / 2
-            self._text(pad, y, "w", self.TITLES[k], OV_LABEL)
             top, bot = y - self.bar_h / 2, y + self.bar_h / 2
             c.create_rectangle(self.bar_x, top, self.bar_x + self.bar_w, bot,
                                fill=OV_TRACK, outline="#000000")
             fill = c.create_rectangle(self.bar_x + 1, top + 1, self.bar_x + 1, bot - 1,
                                       width=0, fill=OV_LABEL)
-            ids = self._text(w - pad, y, "e", "—", OV_LABEL)
+            # Yazılar çubuğun önünde kalsın diye dolgudan sonra çizilir: başlık sol, değer sağ
+            self._text(self.bar_x + inner, y, "w", self.TITLES[k], OV_TEXT)
+            ids = self._text(self.bar_x + self.bar_w - inner, y, "e", "—", OV_TEXT)
             self.rows[k] = (ids, fill, top + 1, bot - 1)
 
     def _text(self, x, y, anchor, text, fill):
@@ -454,9 +492,8 @@ class Overlay:
             return
         ids, fill, y0, y1 = row
         color = ov_level_color(color_pct)
-        for i in ids[:-1]:
-            self.canvas.itemconfig(i, text=text)
-        self.canvas.itemconfig(ids[-1], text=text, fill=color)
+        for i in ids:
+            self.canvas.itemconfig(i, text=text)  # yazı hep beyaz; seviye rengi çubuk dolgusunda
         pct = max(0, min(100, bar_pct)) if bar_pct is not None else 0
         x0 = self.bar_x + 1
         self.canvas.coords(fill, x0, y0, x0 + (self.bar_w - 2) * pct / 100, y1)
@@ -773,8 +810,37 @@ class App:
         self.root.mainloop()
 
 
+def _crash_log(text):
+    try:
+        with open(CRASH_FILE, "a", encoding="utf-8") as f:
+            f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + text + "\n")
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
-    if AUTO_ELEVATE and os.name == "nt" and not is_admin():
-        if relaunch_as_admin():
-            sys.exit(0)  # yükseltilmiş kopya açıldı, bu kopya kapanır
-    App().run()
+    # Derlenmiş exe'de konsol yok; açılmama sorununu teşhis için her şey crash log'una yazılır.
+    try:
+        import faulthandler
+        _fh = open(CRASH_FILE, "a", encoding="utf-8")
+        faulthandler.enable(_fh)  # Python seviyesinde yakalanamayan çökmeleri de kaydeder
+    except Exception:
+        pass
+    _crash_log(f"başladı | python={sys.version.split()[0]} admin={is_admin()} nvml={HAS_NVML} "
+               f"exe={sys.executable} argv={sys.argv} compiled={'__compiled__' in globals()}")
+    try:
+        if AUTO_ELEVATE and os.name == "nt" and not is_admin():
+            if relaunch_as_admin():
+                _crash_log("UAC ile yeniden başlatıldı, bu kopya kapanıyor")
+                sys.exit(0)  # yükseltilmiş kopya açıldı, bu kopya kapanır
+        App().run()
+        _crash_log("normal kapandı")
+    except SystemExit:
+        raise
+    except BaseException:
+        _crash_log("HATA:\n" + traceback.format_exc())
+        try:
+            messagebox.showerror(APP_NAME, "Program başlatılamadı. Ayrıntı:\n" + CRASH_FILE)
+        except Exception:
+            pass
+        raise

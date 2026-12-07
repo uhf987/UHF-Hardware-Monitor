@@ -3,12 +3,14 @@
 Windows için küçük, şeffaf sistem monitörü. Ekranın **sağ alt köşesinde, saatin hemen üstünde** durur; arka planı yoktur, yarı saydamdır ve **tıklanamaz** (fare tıklamaları altındaki pencereye geçer). NVIDIA'nın FPS göstergesi gibi masaüstünde görünür ama kalabalık yaratmaz.
 
 ```
-CPU   ▰▰▱▱▱▱▱   12%  45°C
-RAM   ▰▰▰▰▱▱▱   8.2/32 GB
-GPU   ▰▱▱▱▱▱▱    5%  40°C
-VRAM  ▰▰▱▱▱▱▱   2.1/12 GB
-DİSK  ▰▰▰▱▱▱▱   42%
+[CPU   ▰▰▱▱▱▱  12%  45°C]
+[RAM   ▰▰▰▰▱▱▱  8.2/32 GB]
+[GPU   ▰▱▱▱▱▱▱   5%  40°C]
+[VRAM  ▰▰▱▱▱▱▱  2.1/12 GB]
+[DİSK  ▰▰▰▱▱▱▱       42%]
 ```
+
+Başlık (CPU, RAM…) çubuğun içinde solda, değer (yüzde, sıcaklık, GB) sağda yazılır.
 
 ## Ne gösterir?
 
@@ -74,7 +76,7 @@ Hepsi `UHF_Hardware_Monitor.py` dosyasının başındaki sabitlerle değiştiril
 |-------|----------|
 | `OVERLAY_ALPHA` | Saydamlık: 0.0 (görünmez) – 1.0 (opak). Varsayılan 0.75 |
 | `OVERLAY_PT` | Yazı boyutu |
-| `BAR_W`, `BAR_H` | Renkli çubuğun genişlik ve yüksekliği |
+| `BAR_W`, `BAR_H` | Çubuğun en az genişlik ve yüksekliği. Başlık ve değer çubuğun içinde durduğu için yazı sığmazsa çubuk otomatik büyür |
 | `OVERLAY_MARGIN_X` | Sağ kenardan boşluk; büyüttükçe sola kayar |
 | `OVERLAY_MARGIN_Y` | Görev çubuğundan boşluk; büyüttükçe yukarı çıkar |
 | `OVERLAY_ROWS` | Gösterilecek satırlar; istemediğini listeden sil |
